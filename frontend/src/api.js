@@ -1,4 +1,6 @@
-const BASE = import.meta.env.VITE_API_URL || "http://localhost:8000/api";
+// Same-origin by default: CloudFront routes /api/* to the ALB, and Vite's dev server
+// proxies /api to Django locally (see vite.config.js). No CORS needed in either case.
+const BASE = import.meta.env.VITE_API_URL || "/api";
 
 export const getTokens = () => JSON.parse(localStorage.getItem("tokens") || "null");
 export const setTokens = (t) =>

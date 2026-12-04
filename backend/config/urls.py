@@ -12,7 +12,8 @@ router.register("slots", SlotViewSet, basename="slot")
 router.register("bookings", BookingViewSet, basename="booking")
 
 urlpatterns = [
-    path("admin/", admin.site.urls),
+    # Everything is under /api/ so one CloudFront behaviour ("/api/*") sends it to the ALB.
+    path("api/admin/", admin.site.urls),
     path("api/auth/register/", RegisterView.as_view()),
     path("api/auth/login/", TokenObtainPairView.as_view()),
     path("api/auth/refresh/", TokenRefreshView.as_view()),

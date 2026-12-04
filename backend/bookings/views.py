@@ -53,6 +53,15 @@ class SlotViewSet(viewsets.ModelViewSet):
             qs = qs.filter(service_id=service)
         return qs
 
+    def create(self, request, *args, **kwargs):
+        # If two overlapping slots race past the serializer check, the database
+        # exclusion constraint rejects the second insert: answer 409, not 500.
+        try:
+            with transaction.atomic():
+                return super().create(request, *args, **kwargs)
+        except IntegrityError:
+            return Response({"detail": "This overlaps another slot for this staff member."}, status=409)
+
     def perform_destroy(self, instance):
         if instance.bookings.filter(status=Booking.Status.BOOKED).exists():
             raise ValidationError({"detail": "This slot has a booking. Cancel the booking first."})

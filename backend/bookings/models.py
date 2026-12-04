@@ -1,6 +1,14 @@
 from django.conf import settings
+from django.contrib.postgres.constraints import ExclusionConstraint
+from django.contrib.postgres.fields import DateTimeRangeField, RangeBoundary, RangeOperators
 from django.db import models
-from django.db.models import Q
+from django.db.models import Func, Q
+
+
+class TsTzRange(Func):
+    """SQL tstzrange(start, end, '[)'): a half-open time range, so 10:00-10:30 and 10:30-11:00 do not overlap."""
+    function = "TSTZRANGE"
+    output_field = DateTimeRangeField()
 
 
 class Service(models.Model):
@@ -22,7 +30,20 @@ class Slot(models.Model):
 
     class Meta:
         ordering = ["start"]
-        constraints = [models.UniqueConstraint(fields=["staff", "start"], name="unique_staff_start")]
+        constraints = [
+            models.UniqueConstraint(fields=["staff", "start"], name="unique_staff_start"),
+            # Database-level guard against overlapping slots for one staff member.
+            # The serializer checks this too, but two concurrent requests could both pass
+            # that check; PostgreSQL rejects the second one here. Needs the btree_gist
+            # extension so the "staff equal" part can share a GiST index with the range part.
+            ExclusionConstraint(
+                name="no_overlapping_slots_per_staff",
+                expressions=[
+                    ("staff", RangeOperators.EQUAL),
+                    (TsTzRange("start", "end", RangeBoundary()), RangeOperators.OVERLAPS),
+                ],
+            ),
+        ]
 
     def __str__(self):
         return f"{self.service} with {self.staff} at {self.start:%d %b %H:%M}"

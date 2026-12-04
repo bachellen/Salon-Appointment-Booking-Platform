@@ -41,6 +41,7 @@ class SlotSerializer(serializers.ModelSerializer):
         if start <= timezone.now():
             raise serializers.ValidationError({"start": "Slot must start in the future."})
         end = start + timedelta(minutes=attrs["service"].duration_minutes)
+        # Friendly early check; the database exclusion constraint is the real guarantee.
         if Slot.objects.filter(staff=attrs["staff"], start__lt=end, end__gt=start).exists():
             raise serializers.ValidationError({"start": "This overlaps another slot for this staff member."})
         attrs["end"] = end
