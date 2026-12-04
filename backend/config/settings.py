@@ -88,10 +88,11 @@ if os.environ.get("DB_SECRET_ARN"):
         "CONN_HEALTH_CHECKS": True,
         "OPTIONS": {"sslmode": os.environ.get("DB_SSLMODE", "require")},
     }}
-else:
+elif os.environ.get("DATABASE_URL"):
     # Local development: the PostgreSQL 17 container described in the README.
-    DATABASES = {"default": dj_database_url.config(
-        default="postgres://salon:localdev@localhost:5432/salon", conn_max_age=600)}
+    DATABASES = {"default": dj_database_url.config(conn_max_age=600)}
+else:
+    raise ImproperlyConfigured("Set DATABASE_URL (local) or DB_SECRET_ARN + DB_HOST (AWS).")
 
 AUTH_USER_MODEL = "accounts.User"
 AUTH_PASSWORD_VALIDATORS = [

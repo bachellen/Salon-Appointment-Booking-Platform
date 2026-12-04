@@ -1,0 +1,7 @@
+# Secret scanning config. Extends gitleaks' built-in rules (AWS keys, tokens, private keys...).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Public demo passwords and the change-me placeholder are intentional"
+regexes = ['''Admin@12345''', '''Staff@12345''', '''Demo@12345''', '''change-me''']
