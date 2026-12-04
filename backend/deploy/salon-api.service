@@ -1,0 +1,33 @@
+# systemd unit: runs the Django API with Gunicorn, bound to localhost only.
+# Nginx (port 80) is the only thing that can reach it; the ALB reaches Nginx.
+[Unit]
+Description=Salon booking API (Gunicorn)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=salon
+Group=salon
+WorkingDirectory=/opt/salon/app/backend
+# Non-secret settings only (hosts, ARNs). Secrets are read from Secrets Manager at runtime.
+EnvironmentFile=/etc/salon/salon.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+# 2 vCPU (t4g.small): 3 sync workers keeps memory well under 2 GiB.
+ExecStart=/opt/salon/venv/bin/gunicorn config.wsgi:application \
+    --bind 127.0.0.1:8000 --workers 3 --timeout 30 \
+    --access-logfile - --error-logfile -
+# Everything the app prints goes to one file that the CloudWatch agent ships.
+StandardOutput=append:/var/log/salon/app.log
+StandardError=inherit
+Restart=always
+RestartSec=3
+
+# Hardening: the service cannot gain privileges or write anywhere on the system.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

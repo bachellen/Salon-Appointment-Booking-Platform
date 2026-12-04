@@ -1,0 +1,9 @@
+# Keep local copies small; CloudWatch Logs holds the 30-day history.
+/var/log/salon/app.log {
+    daily
+    rotate 3
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
