@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# PLAN B front end (no CloudFront yet): copy the React build from the private S3 site bucket
+# and switch Nginx to it in one atomic step. Installed as /usr/local/bin/salon-sync-site.
+#
+# Runs at boot (install.sh) and on every front-end deploy (scripts/deploy-frontend.sh sends
+# it to all instances with SSM Run Command). Read access comes from the instance role.
+set -euo pipefail
+
+ENV_FILE=/etc/salon/salon.env
+set -a; . "$ENV_FILE"; set +a
+
+if [ -z "${SITE_BUCKET:-}" ]; then
+  echo "[sync-site] SITE_BUCKET is empty: CloudFront serves the front end, nothing to do"
+  exit 0
+fi
+
+LIVE=/opt/salon/www                 # symlink Nginx serves from
+RELEASES=/opt/salon/www-releases    # one folder per sync, last 3 kept for rollback
+NEW="$RELEASES/$(date +%Y%m%d%H%M%S)-$$"
+install -d -m 755 "$NEW"
+
+# Start from the live release so only changed files are downloaded.
+[ -e "$LIVE" ] && cp -a "$(readlink -f "$LIVE")/." "$NEW/"
+aws s3 sync "s3://$SITE_BUCKET" "$NEW" --delete --only-show-errors
+chmod -R a+rX "$NEW"
+
+[ -f "$NEW/index.html" ] || echo "[sync-site] WARNING: no index.html in s3://$SITE_BUCKET yet"
+
+# Atomic switch: a request sees either the old build or the new one, never a mix.
+ln -sfn "$NEW" "$LIVE.tmp"
+mv -Tf "$LIVE.tmp" "$LIVE"
+echo "[sync-site] live: $NEW ($(find "$NEW" -type f | wc -l) files)"
+
+ls -1dt "$RELEASES"/*/ | tail -n +4 | xargs -r rm -rf

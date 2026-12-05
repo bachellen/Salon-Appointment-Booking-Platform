@@ -41,7 +41,11 @@ log "nginx, systemd unit, logrotate"
 install -m 644 "$DEPLOY/nginx.conf" /etc/nginx/nginx.conf
 install -m 644 "$DEPLOY/salon-api.service" /etc/systemd/system/salon-api.service
 install -m 644 "$DEPLOY/logrotate-salon" /etc/logrotate.d/salon
+install -m 755 "$DEPLOY/sync-site.sh" /usr/local/bin/salon-sync-site
 nginx -t
+
+log "front-end build (plan B only, when SITE_BUCKET is set; the API starts even if this fails)"
+/usr/local/bin/salon-sync-site || log "WARNING: front-end sync failed; re-run salon-sync-site"
 
 log "CloudWatch agent config (log group prefix: ${LOG_PREFIX:?LOG_PREFIX must be set in $ENV_FILE})"
 CW_CONFIG=/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
