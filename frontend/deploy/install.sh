@@ -24,7 +24,8 @@ set -a; . "$ENV_FILE"; set +a
 log "TLS certificate for the ALB -> instance hop (self-signed, this instance only, created once)"
 install -d -m 755 /etc/nginx/tls
 if [ ! -s /etc/nginx/tls/server.key ]; then
-  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(cat /proc/sys/kernel/hostname)" \n    -keyout /etc/nginx/tls/server.key -out /etc/nginx/tls/server.crt 2>/dev/null
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(cat /proc/sys/kernel/hostname)" \
+    -keyout /etc/nginx/tls/server.key -out /etc/nginx/tls/server.crt 2>/dev/null
   chmod 600 /etc/nginx/tls/server.key
 fi
 
