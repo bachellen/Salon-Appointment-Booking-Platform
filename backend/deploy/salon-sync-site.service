@@ -1,0 +1,10 @@
+# Plan B: copy the React build from the private S3 site bucket (no-op when SITE_BUCKET is empty).
+# Started by salon-sync-site.timer every 5 minutes; oneshot, so runs never overlap.
+[Unit]
+Description=Copy the React build from S3 (plan B)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/salon-sync-site

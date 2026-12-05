@@ -1,0 +1,12 @@
+# Self-healing front end: every instance re-syncs from S3 (the source of truth) every 5 minutes,
+# so a failed boot-time copy or a missed deploy command fixes itself. Only changed files download.
+[Unit]
+Description=Re-sync the React build from S3 every 5 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+RandomizedDelaySec=30s
+
+[Install]
+WantedBy=timers.target
