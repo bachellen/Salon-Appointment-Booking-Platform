@@ -108,9 +108,11 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 # The browser talks to one origin (CloudFront), so CORS is only needed for local Vite dev.
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
-CORS_ALLOWED_ORIGINS = [FRONTEND_URL]
-CSRF_TRUSTED_ORIGINS = [FRONTEND_URL]
+# An empty value means "not set" (e.g. on AWS before the CloudFront domain exists): Django
+# refuses to start if these lists contain an empty origin.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "").strip() or ("http://localhost:5173" if DEBUG else "")
+CORS_ALLOWED_ORIGINS = [FRONTEND_URL] if FRONTEND_URL else []
+CSRF_TRUSTED_ORIGINS = [FRONTEND_URL] if FRONTEND_URL else []
 
 if not DEBUG:
     # TLS ends at CloudFront, so no HTTPS redirect here (it would loop); cookies are still
