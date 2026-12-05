@@ -1,3 +1,4 @@
 # Files that run on Linux servers must keep LF line endings, even when edited on Windows.
 *.sh text eol=lf
 backend/deploy/* text eol=lf
+frontend/deploy/* text eol=lf
