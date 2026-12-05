@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Build the React front end, upload it to the private S3 site bucket, then publish it:
 #   PLAN A (CloudFront):    invalidate the CloudFront cache.
-#   PLAN B (no CloudFront): tell every app server to copy the new build (SSM Run Command).
+#   PLAN B (no CloudFront): tell every web-tier server to copy the new build (SSM Run Command).
 #
 # Usage (Git Bash on Windows, or any bash). Easiest: read everything from Terraform outputs:
 #   AWS_PROFILE=<profile> TF_DIR=../salon-aws-terraform/terraform scripts/deploy-frontend.sh
 # or by hand:
 #   AWS_PROFILE=<profile> scripts/deploy-frontend.sh <site-bucket-name> <cloudfront-distribution-id>
-#   AWS_PROFILE=<profile> ASG_NAME=<asg> scripts/deploy-frontend.sh <site-bucket-name>   # plan B
+#   AWS_PROFILE=<profile> ASG_NAME=<web-asg> scripts/deploy-frontend.sh <site-bucket-name>   # plan B
 #
 # Needs: node/npm, AWS CLI v2, credentials allowed to write the bucket and invalidate the
 # distribution (plan A) or send SSM commands (plan B).
@@ -23,7 +23,7 @@ if [ -z "$BUCKET" ]; then
   : "${TF_DIR:?Pass <bucket> [<distribution-id>], or set TF_DIR to read Terraform outputs}"
   BUCKET="$(terraform -chdir="$TF_DIR" output -raw site_bucket_name)"
   DIST_ID="$(terraform -chdir="$TF_DIR" output -raw cloudfront_distribution_id)"
-  ASG_NAME="$(terraform -chdir="$TF_DIR" output -raw asg_name)"
+  ASG_NAME="$(terraform -chdir="$TF_DIR" output -raw web_asg_name)"
 fi
 if [ -z "$DIST_ID" ] && [ -z "$ASG_NAME" ]; then
   echo "Need a CloudFront distribution id (plan A) or ASG_NAME (plan B)" >&2; exit 1
@@ -45,7 +45,7 @@ aws s3 sync dist "s3://$BUCKET" --exclude "assets/*" --delete \
   --cache-control "no-cache"
 
 if [ -z "$DIST_ID" ]; then
-  echo "4/4 plan B: every app server copies the new build (SSM Run Command, no SSH)"
+  echo "4/4 plan B: every web-tier server copies the new build (SSM Run Command, no SSH)"
   CMD_ID="$(aws ssm send-command --document-name AWS-RunShellScript \
     --targets "Key=tag:aws:autoscaling:groupName,Values=$ASG_NAME" \
     --parameters 'commands=["/usr/local/bin/salon-sync-site"]' \
@@ -57,7 +57,7 @@ if [ -z "$DIST_ID" ]; then
   aws ssm list-command-invocations --command-id "$CMD_ID" \
     --query 'CommandInvocations[].[InstanceId,Status]' --output text
   [ "$STATUS" = "Success" ] || { echo "Sync status: $STATUS" >&2; exit 1; }
-  echo "Done. Command $CMD_ID succeeded on all instances."
+  echo "Done. Command $CMD_ID succeeded on all web instances."
   exit 0
 fi
 

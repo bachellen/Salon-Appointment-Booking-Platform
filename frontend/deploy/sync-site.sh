@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# PLAN B front end (no CloudFront yet): copy the React build from the private S3 site bucket
+# Web tier (plan B, no CloudFront yet): copy the React build from the private S3 site bucket
 # and switch Nginx to it in one atomic step. Installed as /usr/local/bin/salon-sync-site.
 #
-# Runs at boot (install.sh) and on every front-end deploy (scripts/deploy-frontend.sh sends
-# it to all instances with SSM Run Command). Read access comes from the instance role.
+# Runs at boot (install.sh), every 5 minutes (salon-sync-site.timer) and on every front-end
+# deploy (scripts/deploy-frontend.sh sends it to all web instances with SSM Run Command).
+# Read access comes from the web instance role.
 set -euo pipefail
 
-ENV_FILE=/etc/salon/salon.env
+ENV_FILE=/etc/salon/web.env
 set -a; . "$ENV_FILE"; set +a
 
 if [ -z "${SITE_BUCKET:-}" ]; then
-  echo "[sync-site] SITE_BUCKET is empty: CloudFront serves the front end, nothing to do"
+  echo "[sync-site] SITE_BUCKET is empty in $ENV_FILE: nothing to do"
   exit 0
 fi
 

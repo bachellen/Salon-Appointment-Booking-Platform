@@ -41,13 +41,7 @@ log "nginx, systemd unit, logrotate"
 install -m 644 "$DEPLOY/nginx.conf" /etc/nginx/nginx.conf
 install -m 644 "$DEPLOY/salon-api.service" /etc/systemd/system/salon-api.service
 install -m 644 "$DEPLOY/logrotate-salon" /etc/logrotate.d/salon
-install -m 755 "$DEPLOY/sync-site.sh" /usr/local/bin/salon-sync-site
-install -m 644 "$DEPLOY/salon-sync-site.service" /etc/systemd/system/salon-sync-site.service
-install -m 644 "$DEPLOY/salon-sync-site.timer" /etc/systemd/system/salon-sync-site.timer
 nginx -t
-
-log "front-end build (plan B only, when SITE_BUCKET is set; the API starts even if this fails)"
-/usr/local/bin/salon-sync-site || log "WARNING: front-end sync failed; re-run salon-sync-site"
 
 log "CloudWatch agent config (log group prefix: ${LOG_PREFIX:?LOG_PREFIX must be set in $ENV_FILE})"
 CW_CONFIG=/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
@@ -63,7 +57,6 @@ log "start services"
 systemctl daemon-reload
 systemctl enable --now salon-api nginx
 systemctl restart salon-api nginx
-systemctl enable --now salon-sync-site.timer   # re-sync the front end every 5 minutes
 /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
   -a fetch-config -m ec2 -s -c "file:$CW_CONFIG"
 

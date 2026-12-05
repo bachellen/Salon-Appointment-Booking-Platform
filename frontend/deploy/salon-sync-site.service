@@ -1,4 +1,4 @@
-# Plan B: copy the React build from the private S3 site bucket (no-op when SITE_BUCKET is empty).
+# Web tier: copy the React build from the private S3 site bucket.
 # Started by salon-sync-site.timer every 5 minutes; oneshot, so runs never overlap.
 [Unit]
 Description=Copy the React build from S3 (plan B)
