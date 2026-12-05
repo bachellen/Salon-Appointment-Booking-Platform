@@ -32,4 +32,8 @@ ln -sfn "$NEW" "$LIVE.tmp"
 mv -Tf "$LIVE.tmp" "$LIVE"
 echo "[sync-site] live: $NEW ($(find "$NEW" -type f | wc -l) files)"
 
-ls -1dt "$RELEASES"/*/ | tail -n +4 | xargs -r rm -rf
+# Keep the newest 3 releases. Sort by NAME (it starts with the sync time), not by mtime:
+# "cp -a dir/." copies the old release's mtime onto the new folder, so mtimes do not show
+# which release is newest. Never delete the folder that is live.
+CURRENT="$(readlink -f "$LIVE")"
+ls -1d "$RELEASES"/*/ | sed 's#/$##' | sort -r | tail -n +4   | while read -r old; do [ "$old" = "$CURRENT" ] || rm -rf "$old"; done
