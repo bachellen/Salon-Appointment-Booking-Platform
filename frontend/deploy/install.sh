@@ -3,7 +3,7 @@
 # (ARM) instance. Plan B only: used while CloudFront is unavailable.
 #
 # Called by the web tier's EC2 user data (from the Terraform repo) after it has:
-#   1. installed packages: nginx git amazon-cloudwatch-agent
+#   1. installed packages: nginx git amazon-cloudwatch-agent openssl
 #   2. written /etc/salon/web.env (AWS_DEFAULT_REGION, SITE_BUCKET, LOG_PREFIX)
 #   3. cloned this repository at a pinned commit into /opt/salon/app
 #
@@ -20,6 +20,13 @@ log() { echo "[install-web] $*"; }
 set -a; . "$ENV_FILE"; set +a
 : "${SITE_BUCKET:?SITE_BUCKET must be set in $ENV_FILE}"
 : "${LOG_PREFIX:?LOG_PREFIX must be set in $ENV_FILE}"
+
+log "TLS certificate for the ALB -> instance hop (self-signed, this instance only, created once)"
+install -d -m 755 /etc/nginx/tls
+if [ ! -s /etc/nginx/tls/server.key ]; then
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(cat /proc/sys/kernel/hostname)" \n    -keyout /etc/nginx/tls/server.key -out /etc/nginx/tls/server.crt 2>/dev/null
+  chmod 600 /etc/nginx/tls/server.key
+fi
 
 log "nginx config, sync script, sync timer"
 install -m 644 "$DEPLOY/nginx.conf" /etc/nginx/nginx.conf
@@ -50,4 +57,4 @@ systemctl enable --now salon-sync-site.timer   # re-sync the front end every 5 m
   -a fetch-config -m ec2 -s -c "file:$CW_CONFIG"
 
 log "local smoke test"
-curl -fsS http://127.0.0.1/health >/dev/null && log "healthy"
+curl -fsSk https://127.0.0.1/health >/dev/null && log "healthy"

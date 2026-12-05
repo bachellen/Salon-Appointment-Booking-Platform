@@ -2,7 +2,7 @@
 # Installs and starts the Salon API on an Amazon Linux 2023 (ARM) instance.
 #
 # Called by the EC2 user data (from the Terraform repo) after it has:
-#   1. installed packages: python3.12 python3.12-pip nginx git amazon-cloudwatch-agent logrotate
+#   1. installed packages: python3.12 python3.12-pip nginx git amazon-cloudwatch-agent logrotate openssl
 #   2. written /etc/salon/salon.env (non-secret settings: hosts, ARNs, LOG_PREFIX)
 #   3. cloned this repository at a pinned commit into /opt/salon/app
 #
@@ -37,6 +37,13 @@ cd "$BACKEND"
 log "database migrations (advisory lock: only one instance migrates at a time)"
 runuser -u salon -- "$VENV/bin/python" manage.py migrate_locked
 
+log "TLS certificate for the ALB -> instance hop (self-signed, this instance only, created once)"
+install -d -m 755 /etc/nginx/tls
+if [ ! -s /etc/nginx/tls/server.key ]; then
+  openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$(cat /proc/sys/kernel/hostname)" \n    -keyout /etc/nginx/tls/server.key -out /etc/nginx/tls/server.crt 2>/dev/null
+  chmod 600 /etc/nginx/tls/server.key
+fi
+
 log "nginx, systemd unit, logrotate"
 install -m 644 "$DEPLOY/nginx.conf" /etc/nginx/nginx.conf
 install -m 644 "$DEPLOY/salon-api.service" /etc/systemd/system/salon-api.service
@@ -62,7 +69,7 @@ systemctl restart salon-api nginx
 
 log "local smoke test"
 for i in $(seq 1 30); do
-  if curl -fsS http://127.0.0.1/health >/dev/null; then log "healthy"; exit 0; fi
+  if curl -fsSk https://127.0.0.1/health >/dev/null; then log "healthy"; exit 0; fi
   sleep 2
 done
 log "API did not become healthy"; journalctl -u salon-api --no-pager | tail -50; exit 1
